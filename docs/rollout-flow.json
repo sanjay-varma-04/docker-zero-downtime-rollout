@@ -24,6 +24,12 @@
           "label": "Result the user sees"
         }
       }
+    },
+    "repository": {
+      "url": "https://github.com/sanjay-varma-04/docker-zero-downtime-rollout.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "3711391145d6d17a111d6bf242435a036a73a86f"
     }
   },
   "lanes": [
