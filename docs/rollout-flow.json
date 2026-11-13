@@ -1,0 +1,360 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Zero-Downtime Rollout Flow: v1.0 to v2.0",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "docs/rollout-flow.html",
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "User"
+        },
+        "backend": {
+          "label": "Nginx / app container"
+        },
+        "messagebus": {
+          "label": "deploy.sh step"
+        },
+        "security": {
+          "label": "Health check / safety stop"
+        },
+        "frontend": {
+          "label": "Result the user sees"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "users",
+      "label": "User"
+    },
+    {
+      "id": "proxy",
+      "label": "Nginx (front door)"
+    },
+    {
+      "id": "apps",
+      "label": "App containers"
+    },
+    {
+      "id": "ops",
+      "label": "deploy.sh + Docker"
+    },
+    {
+      "id": "failure",
+      "label": "If v2 is broken",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "serve_v1",
+      "label": "Before: v1 serves everyone",
+      "fromCol": 0,
+      "toCol": 2
+    },
+    {
+      "id": "rollout",
+      "label": "Update: start and check v2",
+      "fromCol": 3,
+      "toCol": 4,
+      "variant": "emphasis"
+    },
+    {
+      "id": "serve_v2",
+      "label": "After: v2 serves",
+      "fromCol": 5,
+      "toCol": 5
+    }
+  ],
+  "mainPath": [
+    "user",
+    "nginx",
+    "v1",
+    "start_v2",
+    "v2",
+    "health",
+    "remove_v1",
+    "failover",
+    "ok"
+  ],
+  "nodes": [
+    {
+      "id": "user",
+      "lane": "users",
+      "col": 0,
+      "type": "external",
+      "icon": "person",
+      "label": "User",
+      "sublabel": "opens the website",
+      "sources": [
+        {
+          "path": "test.sh",
+          "line": 11,
+          "end_line": 21,
+          "label": "test.sh sends requests"
+        }
+      ]
+    },
+    {
+      "id": "nginx",
+      "lane": "proxy",
+      "col": 1,
+      "type": "backend",
+      "label": "Nginx",
+      "sublabel": "try v1 first",
+      "sources": [
+        {
+          "path": "nginx/nginx.conf",
+          "line": 11,
+          "end_line": 20,
+          "label": "try app_v1 first"
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 2,
+          "end_line": 8,
+          "label": "nginx service"
+        }
+      ]
+    },
+    {
+      "id": "v1",
+      "lane": "apps",
+      "col": 2,
+      "type": "backend",
+      "label": "app_v1",
+      "sublabel": "serves v1.0",
+      "tag": "old version",
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 10,
+          "end_line": 15,
+          "label": "app_v1 service"
+        },
+        {
+          "path": "app/app.py",
+          "line": 11,
+          "end_line": 14,
+          "label": "/ returns version"
+        }
+      ]
+    },
+    {
+      "id": "start_v2",
+      "lane": "ops",
+      "col": 3,
+      "type": "messagebus",
+      "icon": "start",
+      "label": "deploy.sh",
+      "sublabel": "starts app_v2",
+      "sources": [
+        {
+          "path": "deploy.sh",
+          "line": 5,
+          "end_line": 6,
+          "label": "start app_v2"
+        }
+      ]
+    },
+    {
+      "id": "v2",
+      "lane": "apps",
+      "col": 3,
+      "type": "backend",
+      "label": "app_v2",
+      "sublabel": "starting up",
+      "tag": "new version",
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 17,
+          "end_line": 26,
+          "label": "app_v2 service"
+        }
+      ]
+    },
+    {
+      "id": "health",
+      "lane": "ops",
+      "col": 4,
+      "type": "security",
+      "icon": "decision",
+      "label": "HEALTHCHECK",
+      "sublabel": "is v2 healthy?",
+      "sources": [
+        {
+          "path": "Dockerfile",
+          "line": 25,
+          "end_line": 27,
+          "label": "HEALTHCHECK"
+        },
+        {
+          "path": "app/app.py",
+          "line": 17,
+          "end_line": 23,
+          "label": "/health endpoint"
+        },
+        {
+          "path": "deploy.sh",
+          "line": 8,
+          "end_line": 20,
+          "label": "wait until healthy"
+        }
+      ]
+    },
+    {
+      "id": "abort",
+      "lane": "failure",
+      "col": 4,
+      "type": "security",
+      "icon": "stop",
+      "label": "Stop update",
+      "sublabel": "v1 keeps serving",
+      "sources": [
+        {
+          "path": "deploy.sh",
+          "line": 15,
+          "end_line": 18,
+          "label": "stop if never healthy"
+        }
+      ]
+    },
+    {
+      "id": "remove_v1",
+      "lane": "ops",
+      "col": 5,
+      "type": "messagebus",
+      "label": "Remove app_v1",
+      "sublabel": "only after healthy",
+      "sources": [
+        {
+          "path": "deploy.sh",
+          "line": 22,
+          "end_line": 23,
+          "label": "remove app_v1"
+        }
+      ]
+    },
+    {
+      "id": "failover",
+      "lane": "proxy",
+      "col": 5,
+      "type": "backend",
+      "label": "Nginx fails over",
+      "sublabel": "v1 gone, use v2",
+      "sources": [
+        {
+          "path": "nginx/nginx.conf",
+          "line": 17,
+          "end_line": 26,
+          "label": "fallback to app_v2"
+        }
+      ]
+    },
+    {
+      "id": "ok",
+      "lane": "users",
+      "col": 5,
+      "type": "frontend",
+      "icon": "success",
+      "label": "200 OK",
+      "sublabel": "zero errors",
+      "sources": [
+        {
+          "path": "test.sh",
+          "line": 23,
+          "end_line": 30,
+          "label": "PASS / FAIL summary"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "user",
+      "to": "nginx",
+      "label": "1. request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "nginx",
+      "to": "v1",
+      "label": "2. route to v1"
+    },
+    {
+      "id": "e3",
+      "from": "v1",
+      "to": "start_v2",
+      "label": "3. run update",
+      "variant": "dashed"
+    },
+    {
+      "id": "e4",
+      "from": "start_v2",
+      "to": "v2",
+      "label": "4. start v2"
+    },
+    {
+      "id": "e5",
+      "from": "v2",
+      "to": "health",
+      "label": "5. check /health",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "e6",
+      "from": "health",
+      "to": "remove_v1",
+      "label": "6. healthy",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e_fail",
+      "from": "health",
+      "to": "abort",
+      "label": "unhealthy",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "e7",
+      "from": "remove_v1",
+      "to": "failover",
+      "label": "7. v1 removed"
+    },
+    {
+      "id": "e8",
+      "from": "failover",
+      "to": "ok",
+      "label": "8. 200 OK",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Why users see no errors",
+      "items": [
+        "v1 keeps serving until v2 is proven healthy",
+        "Nginx retries app_v2 when app_v1 is gone",
+        "test.sh counts every request: 0 failed = PASS"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "If the new version is broken",
+      "items": [
+        "deploy.sh waits up to 60 seconds, then stops",
+        "app_v1 is never removed, so users stay on v1.0"
+      ]
+    }
+  ]
+}

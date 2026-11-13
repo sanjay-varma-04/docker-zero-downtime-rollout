@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zero-Downtime Updates: explained for students</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --blue: #1a73e8; --green: #0f9d58; --orange: #f29900; --red: #d93025;
+    --ink: #202124; --muted: #5f6368; --paper: #f8f9fb; --card: #ffffff;
+    --hand: "Chalkboard SE", "Comic Sans MS", "Segoe Print", "Comic Neue", cursive;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0f17; overflow: hidden; font-family: var(--hand); color: var(--ink); }
+  body.recording, body.recording * { cursor: none !important; }
+  body.still * { transition: none !important; }
+
+  #viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; width: 1280px; height: 720px; background: var(--paper); overflow: hidden; transform-origin: center center; flex: none; }
+
+  .layout { position: absolute; inset: 0 0 120px 0; opacity: 0; pointer-events: none; transition: opacity .5s; }
+  .layout.active { opacity: 1; }
+  .pop { opacity: 0; transform: scale(.6); transition: opacity .45s, transform .45s cubic-bezier(.3,1.6,.5,1); }
+  .fade { opacity: 0; transition: opacity .6s, transform .6s; }
+
+  /* ---------- caption + progress ---------- */
+  #caption { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: #fff; border-top: 3px solid #e3e6ea;
+    display: flex; align-items: center; justify-content: center; padding: 0 70px; text-align: center; font-size: 27px; line-height: 1.3; }
+  #progress { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #e3e6ea; }
+  #progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--green)); }
+  #brand { position: absolute; right: 18px; bottom: 126px; font-size: 15px; color: #9aa0a6; }
+
+  /* ---------- title ---------- */
+  [data-layout=title] { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .whale { font-size: 130px; animation: bob 2.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-14px) rotate(-3deg); } }
+  [data-layout=title] h1 { font-size: 62px; margin: 10px 0 6px; }
+  [data-layout=title] h1 u { text-decoration-color: var(--green); text-underline-offset: 10px; }
+  .t-sub { font-size: 30px; color: var(--muted); }
+  .t-tag { margin-top: 26px; display: flex; gap: 14px; }
+  .chip { padding: 8px 18px; border-radius: 999px; font-size: 22px; font-weight: bold; color: #fff; }
+  .sub .t-sub, .tag .t-tag { opacity: 1; transform: none; }
+
+  /* ---------- shop scenes ---------- */
+  .shop { position: absolute; left: 440px; top: 70px; width: 560px; height: 420px; background: #fff; border: 4px solid #333; border-radius: 12px; }
+  .awning { position: absolute; left: -20px; right: -20px; top: -40px; height: 70px; border-radius: 10px 10px 30px 30px;
+    background: repeating-linear-gradient(90deg, #ff7043 0 46px, #fff 46px 92px); border: 4px solid #333; }
+  .shop-name { position: absolute; top: 46px; width: 100%; text-align: center; font-size: 30px; font-weight: bold; }
+  .counter { position: absolute; left: 30px; right: 30px; bottom: 40px; height: 70px; background: #ffe0b2; border: 3px solid #333; border-radius: 8px; }
+  .worker { position: absolute; bottom: 100px; font-size: 110px; text-align: center; transition: transform 1.2s, opacity 1.2s; }
+  .worker small { display: block; font-size: 19px; font-weight: bold; }
+  .sign { position: absolute; top: 110px; left: 50%; transform: translateX(-50%); padding: 6px 22px; border-radius: 8px; font-size: 28px; font-weight: bold; color: #fff; border: 3px solid #333; }
+  .sign.open { background: var(--green); }
+  .sign.closed { background: var(--red); opacity: 0; transform: translateX(-50%) translateY(-80px) rotate(-8deg); transition: all .6s cubic-bezier(.3,1.6,.5,1); }
+  .queue { position: absolute; left: 60px; top: 230px; display: flex; gap: 22px; transition: transform 1s; }
+  .cust { position: relative; font-size: 76px; }
+  .cust b { position: absolute; top: -34px; left: 50%; transform: translateX(-50%); font-size: 34px; }
+  .cust .no { display: none; }
+  .banner { position: absolute; left: 50%; top: 18px; transform: translateX(-50%) scale(.6); opacity: 0; padding: 10px 28px; border-radius: 14px; font-size: 36px; font-weight: bold; color: #fff; white-space: nowrap; transition: all .5s cubic-bezier(.3,1.6,.5,1); z-index: 5; }
+  .err-bubble { position: absolute; left: 70px; top: 90px; background: #fff; border: 3px solid var(--red); color: var(--red); border-radius: 16px; padding: 10px 18px; font-size: 26px; font-weight: bold; }
+
+  /* problem cues */
+  .closed .sign.closed { opacity: 1; transform: translateX(-50%) rotate(-6deg); }
+  .closed .sign.open { opacity: 0; }
+  .closed .w-old { transform: translateX(400px); opacity: 0; }
+  .turned .cust .yes { display: none; }
+  .turned .cust .no { display: block; }
+  .turned .queue { transform: translateX(-30px); animation: shake .5s 2; }
+  @keyframes shake { 25% { margin-left: -10px; } 75% { margin-left: 10px; } }
+  .error .err-bubble, .error .banner { opacity: 1; transform: translateX(-50%) scale(1); }
+  .error .err-bubble { transform: scale(1) rotate(-3deg); }
+
+  /* solution cues */
+  .w-new { transform: translateX(520px); opacity: 0; }
+  .newcomer .w-new { transform: none; opacity: 1; }
+  .manager { position: absolute; left: 300px; top: 250px; font-size: 80px; text-align: center; }
+  .manager small { display: block; font-size: 18px; font-weight: bold; }
+  .ready { position: absolute; left: 760px; top: 130px; background: #e6f4ea; border: 3px solid var(--green); color: var(--green); border-radius: 14px; padding: 6px 14px; font-size: 24px; font-weight: bold; }
+  .check .ready { opacity: 1; transform: scale(1); }
+  .check .manager { animation: nod .6s 3; }
+  @keyframes nod { 50% { transform: rotate(-10deg); } }
+  .leave .w-old { transform: translate(-20px, -260px) scale(.5); opacity: 0; }
+  .bye { position: absolute; left: 470px; top: 40px; font-size: 26px; font-weight: bold; color: var(--muted); }
+  .leave .bye { opacity: 1; transform: scale(1); }
+  .happy .banner { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  /* ---------- mapping ---------- */
+  [data-layout=map] h2 { text-align: center; font-size: 40px; margin: 26px 0 18px; }
+  .rows { width: 1040px; margin: 0 auto; display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: 1fr 80px 1fr; align-items: center; opacity: 0; transform: translateX(-40px); transition: all .5s; }
+  .row .l, .row .r { background: #fff; border: 3px solid #ccc; border-radius: 14px; padding: 8px 18px; font-size: 25px; display: flex; align-items: center; gap: 12px; }
+  .row .r { border-color: var(--blue); font-weight: bold; }
+  .row .a { text-align: center; font-size: 34px; color: var(--muted); }
+  .row em { font-style: normal; font-size: 34px; }
+  .r1 .row:nth-child(1), .r2 .row:nth-child(2), .r3 .row:nth-child(3), .r4 .row:nth-child(4), .r5 .row:nth-child(5), .r6 .row:nth-child(6) { opacity: 1; transform: none; }
+  .hex { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; color: #fff; font: bold 22px Arial, sans-serif;
+    background: #009639; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+
+  /* ---------- diagram ---------- */
+  .badge { position: absolute; left: 30px; top: 22px; padding: 8px 20px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 26px; font-weight: bold; }
+  .badge.bad { background: var(--red); }
+  .dtitle { position: absolute; right: 30px; top: 28px; font-size: 22px; color: var(--muted); }
+  .host { position: absolute; left: 330px; top: 80px; width: 940px; height: 500px; border: 3px dashed #999; border-radius: 14px; }
+  .host span { position: absolute; left: 16px; bottom: 8px; font-size: 18px; color: #1d63ed; }
+  .node { position: absolute; background: #fff; border: 3px solid #999; border-radius: 16px; text-align: center; z-index: 2;
+    transition: opacity .6s, transform .5s, box-shadow .5s, border-color .5s, background .5s; box-shadow: 3px 4px 8px rgba(0,0,0,.12); }
+  .node .ic { font-size: 46px; line-height: 1.1; }
+  .node b { display: block; font-size: 24px; }
+  .node .st { display: block; font-size: 18px; color: var(--muted); }
+  #d-user { left: 40px; top: 240px; width: 170px; height: 130px; border-color: #777; }
+  #d-nginx { left: 360px; top: 235px; width: 190px; height: 140px; border-color: #009639; }
+  #d-v1 { left: 820px; top: 100px; width: 230px; height: 146px; border-color: var(--blue); background: #e8f0fe; }
+  #d-v2 { left: 820px; top: 366px; width: 230px; height: 146px; border-color: var(--green); background: #e6f4ea; opacity: 0; transform: translateX(60px); }
+  #d-deploy { left: 560px; top: 428px; width: 200px; height: 104px; border-color: var(--orange); background: #fff4e0; opacity: 0; }
+  #d-health { left: 1060px; top: 250px; width: 190px; height: 104px; border-color: #b06000; opacity: 0; }
+  .hexbig { width: 58px; height: 58px; margin: 8px auto 2px; display: flex; align-items: center; justify-content: center; color: #fff; font: bold 34px Arial, sans-serif;
+    background: #009639; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  .vtag { display: inline-block; margin-top: 4px; padding: 1px 12px; border-radius: 999px; color: #fff; font: bold 16px Arial, sans-serif; }
+
+  svg.lines { position: absolute; inset: 0; z-index: 1; }
+  svg.lines path { fill: none; stroke: #c5cad1; stroke-width: 4; stroke-dasharray: 10 8; opacity: .0; transition: opacity .5s, stroke .5s; }
+  .flowIn .ln-in, .flowV1 .ln-v1, .flowV2 .ln-v2 { opacity: 1; stroke: var(--blue); }
+  .flowV2 .ln-v2 { stroke: var(--green); }
+  .ln-check { stroke: #b06000 !important; }
+  .healthOn .ln-check { opacity: 1; }
+  .ln-dep { stroke: var(--orange) !important; }
+  .deployOn .ln-dep { opacity: 1; }
+
+  .dots { position: absolute; left: 0; top: 0; z-index: 1; display: none; }
+  .flowIn .dots-in, .flowV1 .dots-v1, .flowV2 .dots-v2 { display: block; }
+  .dot { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px rgba(26,115,232,.25);
+    offset-rotate: 0deg; offset-anchor: center; animation: travel 2.4s linear infinite; }
+  .dots-v2 .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(15,157,88,.25); }
+  .dot:nth-child(2) { animation-delay: .8s; } .dot:nth-child(3) { animation-delay: 1.6s; }
+  .dots-in .dot { offset-path: path("M 210 305 L 362 305"); animation-duration: 1.4s; }
+  .dots-in .dot:nth-child(2) { animation-delay: .47s; } .dots-in .dot:nth-child(3) { animation-delay: .94s; }
+  .dots-v1 .dot { offset-path: path("M 210 305 L 455 305 L 822 170"); }
+  .dots-v2 .dot { offset-path: path("M 210 305 L 455 305 L 822 440"); }
+  @keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+
+  .v2on #d-v2, .deployOn #d-deploy, .healthOn #d-health { opacity: 1; transform: none; }
+  .hlUser #d-user, .hlNginx #d-nginx, .hlV1 #d-v1, .hlV2 #d-v2, .hlDeploy #d-deploy, .hlHealth #d-health {
+    transform: scale(1.07); box-shadow: 0 0 0 7px rgba(242,153,0,.35), 3px 4px 12px rgba(0,0,0,.2); }
+  .v1gone #d-v1 { opacity: .35; filter: grayscale(1); }
+  .xmark { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 110px; color: var(--red); }
+  .v1gone #d-v1 .xmark { display: flex; }
+  .s-ok, .s-bad, .s-gone, .s-stop, .h-ok, .h-bad { display: none !important; }
+  .v1gone .s-serve { display: none !important; } .v1gone .s-gone { display: block !important; color: var(--red); }
+  .v2ok .s-start, .v2healthy .s-start { display: none !important; }
+  .v2ok .s-ok, .v2healthy .s-ok { display: block !important; color: var(--green); font-weight: bold; }
+  .v2ok .h-ask, .v2healthy .h-ask { display: none !important; } .v2ok .h-ok, .v2healthy .h-ok { display: block !important; color: var(--green); font-weight: bold; }
+  .fail .s-start { display: none !important; } .fail .s-bad { display: block !important; color: var(--red); font-weight: bold; }
+  .fail .h-ask { display: none !important; } .fail .h-bad { display: block !important; color: var(--red); font-weight: bold; }
+  .fail #d-v2 { border-color: var(--red); background: #fce8e6; }
+  .fail #d-health { border-color: var(--red); }
+  .stopped .d-run { display: none !important; } .stopped .s-stop { display: block !important; color: var(--red); font-weight: bold; }
+  .stopped #d-v2 { opacity: .35; }
+  .stopped #d-v1 { transform: scale(1.07); box-shadow: 0 0 0 7px rgba(15,157,88,.35); }
+  .healthOn.hlHealth #d-health .ic { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.25); } }
+
+  .ok-bubble { position: absolute; left: 50px; top: 150px; z-index: 3; background: #e6f4ea; border: 3px solid var(--green); color: var(--green); border-radius: 14px; padding: 6px 16px; font-size: 26px; font-weight: bold; }
+  .okBubble .ok-bubble { opacity: 1; transform: scale(1); }
+  .win-banner { position: absolute; left: 640px; top: 520px; transform: translateX(-50%) scale(.6); opacity: 0; z-index: 4; background: var(--green); color: #fff; padding: 10px 34px; border-radius: 16px; font-size: 38px; font-weight: bold; transition: all .5s cubic-bezier(.3,1.6,.5,1); white-space: nowrap; }
+  .win .win-banner { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  /* ---------- terminal ---------- */
+  .term { position: absolute; left: 60px; top: 50px; width: 720px; height: 470px; background: #1e1f24; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.3); overflow: hidden; }
+  .term .bar { height: 38px; background: #33353b; display: flex; align-items: center; gap: 8px; padding-left: 16px; }
+  .term .bar i { width: 13px; height: 13px; border-radius: 50%; display: inline-block; }
+  .term .bar span { margin-left: 14px; color: #ccc; font: 16px Menlo, monospace; }
+  .term pre { margin: 0; padding: 16px 22px; color: #9fe6a0; font: 21px/1.45 Menlo, Consolas, monospace; white-space: pre; }
+  .counts { position: absolute; left: 830px; top: 70px; width: 390px; display: grid; gap: 18px; }
+  .count { background: #fff; border: 3px solid #ccc; border-radius: 16px; padding: 14px 20px; }
+  .count small { font-size: 22px; color: var(--muted); }
+  .count div { font: bold 56px Arial, sans-serif; }
+  .count.f { border-color: var(--green); } .count.f div { color: var(--green); }
+  .stamp { position: absolute; left: 860px; top: 380px; padding: 10px 30px; border: 6px solid var(--green); color: var(--green); border-radius: 16px; font-size: 56px; font-weight: bold; transform: rotate(-8deg) scale(2); opacity: 0; transition: all .4s cubic-bezier(.3,1.6,.5,1); }
+  .pass .stamp { opacity: 1; transform: rotate(-8deg) scale(1); }
+
+  /* ---------- recap ---------- */
+  [data-layout=recap] h2 { text-align: center; font-size: 46px; margin: 34px 0 24px; }
+  .cards { display: flex; justify-content: center; gap: 30px; }
+  .card { width: 340px; height: 250px; background: #fff; border: 4px solid; border-radius: 20px; padding: 18px; text-align: center; font-size: 28px; font-weight: bold;
+    opacity: 0; transform: translateY(40px); transition: all .5s; box-shadow: 3px 6px 14px rgba(0,0,0,.12); }
+  .card em { display: block; font-size: 70px; font-style: normal; margin-bottom: 10px; }
+  .c1 .card:nth-child(1), .c2 .card:nth-child(2), .c3 .card:nth-child(3) { opacity: 1; transform: none; }
+  .gh { text-align: center; margin-top: 30px; font-size: 28px; }
+  .gh code { background: var(--ink); color: #fff; padding: 6px 16px; border-radius: 10px; font: 24px Menlo, monospace; }
+  .gh .fade { display: inline-block; }
+  .gh-on .gh .fade { opacity: 1; }
+
+  /* ---------- controls ---------- */
+  #controls { position: fixed; right: 18px; bottom: 18px; display: flex; gap: 8px; z-index: 20; opacity: .25; transition: opacity .3s; }
+  #controls:hover { opacity: 1; }
+  #controls button, .start button { font: bold 16px -apple-system, Arial, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0; cursor: pointer; background: #fff; }
+  #controls .rec, .start .rec { background: var(--red); color: #fff; }
+  body.recording #controls { display: none; }
+  .start { position: fixed; inset: 0; z-index: 30; background: rgba(11,15,23,.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #fff; font-family: -apple-system, Arial, sans-serif; text-align: center; }
+  .start h1 { margin: 0; font-size: 34px; }
+  .start p { margin: 0; color: #c8ccd2; max-width: 640px; line-height: 1.5; }
+  .start .btns { display: flex; gap: 14px; }
+  .start button { font-size: 20px; padding: 14px 26px; }
+  .start.hide { display: none; }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+  <!-- 1. Title -->
+  <div class="layout" data-layout="title">
+    <div class="whale">🐳</div>
+    <h1>How do apps update with <u>zero downtime</u>?</h1>
+    <div class="t-sub fade">Explained with a juice shop, then with real Docker</div>
+    <div class="t-tag fade">
+      <span class="chip" style="background:#1d63ed">Docker</span>
+      <span class="chip" style="background:#009639">Nginx</span>
+      <span class="chip" style="background:#b06000">Health checks</span>
+    </div>
+  </div>
+
+  <!-- 2. Problem: close the shop -->
+  <div class="layout" data-layout="shopA">
+    <div class="banner" style="background:var(--red)">⏱️ DOWNTIME!</div>
+    <div class="queue"><div class="cust">🧑<b class="yes">✅</b><b class="no">❌</b></div><div class="cust">👧<b class="yes">✅</b><b class="no">❌</b></div><div class="cust">👴<b class="yes">✅</b><b class="no">❌</b></div></div>
+    <div class="err-bubble pop">502 Bad Gateway 😢</div>
+    <div class="shop">
+      <div class="awning"></div>
+      <div class="shop-name">🍹 Juice Shop</div>
+      <div class="sign open">OPEN</div>
+      <div class="sign closed">CLOSED</div>
+      <div class="counter"></div>
+      <div class="worker w-old" style="left:200px">👨‍🍳<small>Old worker</small></div>
+    </div>
+  </div>
+
+  <!-- 3. Idea: new worker first -->
+  <div class="layout" data-layout="shopB">
+    <div class="banner" style="background:var(--green)">🎉 Zero downtime!</div>
+    <div class="queue" style="left:40px"><div class="cust">🧑<b>✅</b></div><div class="cust">👧<b>✅</b></div></div>
+    <div class="manager">🕵️<small>Manager</small></div>
+    <div class="ready pop">✅ Ready!</div>
+    <div class="bye pop">👋 Bye, old worker!</div>
+    <div class="shop">
+      <div class="awning"></div>
+      <div class="shop-name">🍹 Juice Shop</div>
+      <div class="sign open">OPEN</div>
+      <div class="counter"></div>
+      <div class="worker w-old" style="left:90px">👨‍🍳<small>Old (v1)</small></div>
+      <div class="worker w-new" style="left:320px">👩‍🍳<small>New (v2)</small></div>
+    </div>
+  </div>
+
+  <!-- 4. Mapping -->
+  <div class="layout" data-layout="map">
+    <h2>🍹 Juice shop &nbsp;→&nbsp; 🐳 Our project</h2>
+    <div class="rows">
+      <div class="row"><div class="l"><em>🧑</em>Customer</div><div class="a">→</div><div class="r"><em>👩‍💻</em>User (browser)</div></div>
+      <div class="row"><div class="l"><em>🕵️</em>Manager at the door</div><div class="a">→</div><div class="r"><span class="hex">N</span>Nginx</div></div>
+      <div class="row"><div class="l"><em>👨‍🍳</em>Old worker</div><div class="a">→</div><div class="r"><em>📦</em>app_v1 (version 1.0)</div></div>
+      <div class="row"><div class="l"><em>👩‍🍳</em>New worker</div><div class="a">→</div><div class="r"><em>📦</em>app_v2 (version 2.0)</div></div>
+      <div class="row"><div class="l"><em>✅</em>"Are you ready?" check</div><div class="a">→</div><div class="r"><em>🩺</em>Docker HEALTHCHECK</div></div>
+      <div class="row"><div class="l"><em>📋</em>Owner's plan</div><div class="a">→</div><div class="r"><em>⚙️</em>deploy.sh</div></div>
+    </div>
+  </div>
+
+  <!-- 5. Diagram (steps 1-7 + broken) -->
+  <div class="layout" data-layout="diagram">
+    <div class="badge" id="d-badge">STEP 1 / 7</div>
+    <div class="dtitle">Zero-Downtime Rollout</div>
+    <div class="host"><span>🐳 Docker host</span></div>
+    <svg class="lines" width="1280" height="600" viewBox="0 0 1280 600">
+      <path class="ln-in" d="M 210 305 L 360 305"/>
+      <path class="ln-v1" d="M 210 305 L 455 305 L 820 170"/>
+      <path class="ln-v2" d="M 210 305 L 455 305 L 820 440"/>
+      <path class="ln-dep" d="M 760 480 L 820 480" style="stroke-dasharray:6 6"/>
+      <path class="ln-check" d="M 1155 354 L 1155 440 L 1050 440" style="stroke-dasharray:6 6"/>
+    </svg>
+    <div class="dots dots-in"><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+    <div class="dots dots-v1"><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+    <div class="dots dots-v2"><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+
+    <div class="node" id="d-user"><div class="ic">👩‍💻</div><b>User</b><span class="st">opens the website</span></div>
+    <div class="ok-bubble pop">200 OK ✓</div>
+    <div class="node" id="d-nginx"><div class="hexbig">N</div><b>Nginx</b><span class="st">the front door</span></div>
+    <div class="node" id="d-v1"><div class="ic">📦</div><b>app_v1</b><span class="vtag" style="background:var(--blue)">v1.0</span>
+      <span class="st s-serve">serving users ✅</span><span class="st s-gone">removed</span><div class="xmark">✖</div></div>
+    <div class="node" id="d-v2"><div class="ic">📦</div><b>app_v2</b><span class="vtag" style="background:var(--green)">v2.0</span>
+      <span class="st s-start">starting… ⏳</span><span class="st s-ok">healthy 💚</span><span class="st s-bad">unhealthy ❌</span></div>
+    <div class="node" id="d-deploy"><div class="ic" style="font-size:38px">⚙️</div><b>deploy.sh</b><span class="st d-run">running the update</span><span class="st s-stop">stopped safely 🛑</span></div>
+    <div class="node" id="d-health"><div class="ic" style="font-size:38px">🩺</div><b>HEALTHCHECK</b><span class="st h-ask">"Are you healthy?"</span><span class="st h-ok">200 OK ✓</span><span class="st h-bad">500 ✗</span></div>
+    <div class="win-banner">🎉 ZERO DOWNTIME</div>
+  </div>
+
+  <!-- 6. Proof -->
+  <div class="layout" data-layout="terminal">
+    <div class="term">
+      <div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>Terminal: ./test.sh 60</span></div>
+      <pre id="t-lines"></pre>
+    </div>
+    <div class="counts">
+      <div class="count"><small>Total requests</small><div id="t-total">0</div></div>
+      <div class="count f"><small>Failed requests</small><div id="t-failed">0</div></div>
+    </div>
+    <div class="stamp">PASS ✓</div>
+  </div>
+
+  <!-- 7. Recap -->
+  <div class="layout" data-layout="recap">
+    <h2>Remember 3 things 🧠</h2>
+    <div class="cards">
+      <div class="card" style="border-color:var(--red)"><em>🛑</em>1. Never stop the old version first</div>
+      <div class="card" style="border-color:#b06000"><em>🩺</em>2. Check the new version is healthy</div>
+      <div class="card" style="border-color:#009639"><em>🔀</em>3. Let Nginx switch the traffic</div>
+    </div>
+    <div class="gh"><span class="fade">⭐ Try it yourself: <code id="gh-url"></code></span></div>
+  </div>
+
+  <div id="brand">🐳 docker-zero-downtime-rollout</div>
+  <div id="caption"></div>
+  <div id="progress"><i></i></div>
+</div></div>
+
+<div id="controls">
+  <button id="b-prev" title="Previous (←)">⏮</button>
+  <button id="b-play" title="Play / pause (space)">⏯</button>
+  <button id="b-next" title="Next (→)">⏭</button>
+  <button id="b-voice" title="Voice on/off">🔊</button>
+  <button class="rec" id="b-rec" title="Record the video">⏺ Record video</button>
+</div>
+
+<div class="start" id="start">
+  <h1>🐳 Zero-Downtime Updates: explained for students</h1>
+  <p>About 3 minutes, with voice and captions.<br>Keys: <b>Space</b> pause · <b>← →</b> previous / next scene.</p>
+  <div class="btns">
+    <button id="s-play">▶ Play</button>
+    <button class="rec" id="s-rec">⏺ Record video file</button>
+  </div>
+  <p id="s-hint" style="font-size:14px"></p>
+</div>
+
+<audio id="voice" preload="auto"></audio>
+<script src="scenes.js"></script>
+<script>
+// Put your GitHub repo here once it exists:
+const GITHUB_URL = "github.com/sanjay-varma-04/docker-zero-downtime-rollout";
+
+const STEP_STATE = {
+  1: ["v1on", "flowIn", "hlUser", "hlNginx"],
+  2: ["v1on", "flowV1", "hlV1"],
+  3: ["v1on", "flowV1", "deployOn", "hlDeploy", "v2on"],
+  4: ["v1on", "flowV1", "deployOn", "v2on", "healthOn", "hlHealth"],
+  5: ["v1gone", "flowV2", "deployOn", "hlDeploy", "v2on", "v2healthy", "healthOn"],
+  6: ["v1gone", "flowV2", "v2on", "v2healthy", "hlNginx", "hlV2"],
+  7: ["v1gone", "flowV2", "v2on", "v2healthy", "okBubble", "hlUser"],
+  broken: ["v1on", "flowV1", "deployOn", "v2on", "healthOn", "hlHealth"]
+};
+
+const $ = (s) => document.querySelector(s);
+const stage = $("#stage"), audio = $("#voice"), caption = $("#caption"), bar = $("#progress i");
+const layouts = {};
+document.querySelectorAll(".layout").forEach((el) => (layouts[el.dataset.layout] = el));
+$("#gh-url").textContent = GITHUB_URL;
+
+let idx = 0, playing = false, voiceOn = true, audioOk = true, elapsed = 0, est = 5, doneAt = 0, last = 0;
+let rec = null, recTrack = null, actx = null, recDest = null;
+
+function fit() {
+  const k = Math.min(innerWidth / 1280, innerHeight / 720);
+  stage.style.transform = `scale(${k})`;
+}
+addEventListener("resize", fit); fit();
+
+function enter(i) {
+  idx = Math.max(0, Math.min(SCENES.length - 1, i));
+  const s = SCENES[idx];
+  Object.values(layouts).forEach((el) => { el.className = "layout"; });
+  const el = layouts[s.layout];
+  void el.offsetWidth;
+  el.className = "layout active " + (s.step ? STEP_STATE[s.step].join(" ") : "");
+  if (s.layout === "diagram") {
+    const b = $("#d-badge");
+    b.textContent = s.step === "broken" ? "WHAT IF v2 IS BROKEN?" : `STEP ${s.step} / 7`;
+    b.classList.toggle("bad", s.step === "broken");
+  }
+  if (s.layout === "terminal") { $("#t-lines").textContent = "$ ./test.sh 60\n"; $("#t-total").textContent = "0"; }
+  caption.textContent = s.caption;
+  elapsed = 0; doneAt = 0;
+  est = s.say.split(/\s+/).length / 2.6;
+  audioOk = true;
+  audio.src = `audio/${s.id}.m4a`;
+  audio.currentTime = 0;
+  if (playing && voiceOn) audio.play().catch(() => (audioOk = false));
+}
+audio.addEventListener("error", () => (audioOk = false));
+
+function sceneTime() {
+  const useAudio = voiceOn && audioOk && audio.duration > 0;
+  return useAudio ? { t: audio.currentTime, d: audio.duration, ended: audio.ended } : { t: elapsed, d: est, ended: elapsed >= est };
+}
+
+function tick(now) {
+  const dt = last ? (now - last) / 1000 : 0; last = now;
+  if (playing) {
+    elapsed += dt;
+    const s = SCENES[idx], el = layouts[s.layout], { t, d, ended } = sceneTime();
+    const frac = Math.min(1, t / d);
+    for (const [at, cls] of s.cues) if (frac >= at) el.classList.add(cls === "gh" ? "gh-on" : cls);
+    if (s.layout === "terminal") updateTerminal(frac);
+    bar.style.width = (((idx + frac) / SCENES.length) * 100).toFixed(2) + "%";
+    if (ended) {
+      if (!doneAt) doneAt = now;
+      if (now - doneAt > 900) {
+        if (idx < SCENES.length - 1) enter(idx + 1); else finish();
+      }
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function updateTerminal(frac) {
+  const p = Math.max(0, Math.min(1, (frac - 0.3) / 0.52));
+  const total = Math.round(270 * p);
+  $("#t-total").textContent = total;
+  const lines = ["$ ./test.sh 60"];
+  for (let n = Math.max(1, total - 9); n <= total; n++) lines.push(`#${n} -> 200 OK`);
+  if (frac >= 0.86) lines.push("--------------------------------", "Total requests : 270", "Failed requests: 0", "Result: PASS (zero downtime)");
+  $("#t-lines").textContent = lines.slice(-13).join("\n");
+}
+
+function play() { playing = true; if (voiceOn) audio.play().catch(() => (audioOk = false)); }
+function pause() { playing = false; audio.pause(); }
+function finish() {
+  playing = false;
+  bar.style.width = "100%";
+  if (rec && rec.state === "recording") setTimeout(() => rec.stop(), 1200);
+}
+
+$("#b-play").onclick = () => (playing ? pause() : play());
+$("#b-next").onclick = () => enter(idx + 1);
+$("#b-prev").onclick = () => enter(idx - 1);
+$("#b-voice").onclick = () => { voiceOn = !voiceOn; $("#b-voice").textContent = voiceOn ? "🔊" : "🔇"; if (!voiceOn) audio.pause(); else if (playing) audio.play(); };
+addEventListener("keydown", (e) => {
+  if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); }
+  if (e.code === "ArrowRight") enter(idx + 1);
+  if (e.code === "ArrowLeft") enter(idx - 1);
+});
+
+$("#s-play").onclick = () => { $("#start").classList.add("hide"); enter(0); play(); };
+$("#s-rec").onclick = $("#b-rec").onclick = startRecording;
+// Preview one scene as a still: index.html?scene=4&at=1
+const q = new URLSearchParams(location.search);
+if (q.has("scene")) {
+  document.body.classList.add("still");
+  $("#start").classList.add("hide"); $("#controls").style.display = "none";
+  enter(+q.get("scene"));
+  const s = SCENES[idx], at = +(q.get("at") || 1), el = layouts[s.layout];
+  for (const [c, cls] of s.cues) if (at >= c) el.classList.add(cls === "gh" ? "gh-on" : cls);
+  if (s.layout === "terminal") updateTerminal(at);
+  bar.style.width = (((idx + at) / SCENES.length) * 100) + "%";
+}
+if (location.protocol === "file:") $("#s-hint").textContent = "To record WITH voice, open this page through start.sh (http://localhost) instead of double-clicking it.";
+
+async function startRecording() {
+  try {
+    const display = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 30 }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include"
+    });
+    recTrack = display.getVideoTracks()[0];
+    if (window.CropTarget && recTrack.cropTo) await recTrack.cropTo(await CropTarget.fromElement(stage));
+    const tracks = [recTrack];
+    if (location.protocol !== "file:") {
+      if (!actx) {
+        actx = new AudioContext();
+        const src = actx.createMediaElementSource(audio);
+        recDest = actx.createMediaStreamDestination();
+        src.connect(actx.destination); src.connect(recDest);
+      }
+      await actx.resume();
+      tracks.push(...recDest.stream.getAudioTracks());
+    }
+    const types = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
+    const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t));
+    const chunks = [];
+    rec = new MediaRecorder(new MediaStream(tracks), { mimeType, videoBitsPerSecond: 8_000_000 });
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      recTrack.stop();
+      document.body.classList.remove("recording");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(chunks, { type: mimeType }));
+      a.download = "zero-downtime-explainer." + (mimeType.includes("mp4") ? "mp4" : "webm");
+      a.click();
+    };
+    recTrack.onended = () => rec.state === "recording" && rec.stop();
+    $("#start").classList.add("hide");
+    document.body.classList.add("recording");
+    enter(0);
+    playing = false;
+    setTimeout(() => { rec.start(1000); play(); }, 700);
+  } catch (err) {
+    alert("Recording was cancelled or is not supported in this browser. Use Google Chrome.\n\n" + err);
+  }
+}
+</script>
+</body>
+</html>
