@@ -41,59 +41,37 @@
   .chip { padding: 8px 18px; border-radius: 999px; font-size: 22px; font-weight: bold; color: #fff; }
   .sub .t-sub, .tag .t-tag { opacity: 1; transform: none; }
 
-  /* ---------- shop scenes ---------- */
-  .shop { position: absolute; left: 440px; top: 70px; width: 560px; height: 420px; background: #fff; border: 4px solid #333; border-radius: 12px; }
-  .awning { position: absolute; left: -20px; right: -20px; top: -40px; height: 70px; border-radius: 10px 10px 30px 30px;
-    background: repeating-linear-gradient(90deg, #ff7043 0 46px, #fff 46px 92px); border: 4px solid #333; }
-  .shop-name { position: absolute; top: 46px; width: 100%; text-align: center; font-size: 30px; font-weight: bold; }
-  .counter { position: absolute; left: 30px; right: 30px; bottom: 40px; height: 70px; background: #ffe0b2; border: 3px solid #333; border-radius: 8px; }
-  .worker { position: absolute; bottom: 100px; font-size: 110px; text-align: center; transition: transform 1.2s, opacity 1.2s; }
-  .worker small { display: block; font-size: 19px; font-weight: bold; }
-  .sign { position: absolute; top: 110px; left: 50%; transform: translateX(-50%); padding: 6px 22px; border-radius: 8px; font-size: 28px; font-weight: bold; color: #fff; border: 3px solid #333; }
-  .sign.open { background: var(--green); }
-  .sign.closed { background: var(--red); opacity: 0; transform: translateX(-50%) translateY(-80px) rotate(-8deg); transition: all .6s cubic-bezier(.3,1.6,.5,1); }
-  .queue { position: absolute; left: 60px; top: 230px; display: flex; gap: 22px; transition: transform 1s; }
-  .cust { position: relative; font-size: 76px; }
-  .cust b { position: absolute; top: -34px; left: 50%; transform: translateX(-50%); font-size: 34px; }
-  .cust .no { display: none; }
-  .banner { position: absolute; left: 50%; top: 18px; transform: translateX(-50%) scale(.6); opacity: 0; padding: 10px 28px; border-radius: 14px; font-size: 36px; font-weight: bold; color: #fff; white-space: nowrap; transition: all .5s cubic-bezier(.3,1.6,.5,1); z-index: 5; }
-  .err-bubble { position: absolute; left: 70px; top: 90px; background: #fff; border: 3px solid var(--red); color: var(--red); border-radius: 16px; padding: 10px 18px; font-size: 26px; font-weight: bold; }
+  /* ---------- problem ---------- */
+  .cmds { position: absolute; left: 140px; top: 40px; display: grid; gap: 14px; }
+  .cmd { font: 30px Menlo, Consolas, monospace; background: #1e1f24; color: #9fe6a0; padding: 12px 24px; border-radius: 12px; opacity: 0; transform: translateX(-30px); transition: all .5s; }
+  .stop .cmd1, .go2 .cmd2 { opacity: 1; transform: none; }
+  .timeline { position: absolute; left: 140px; top: 270px; width: 1000px; height: 74px; display: flex; border: 3px solid #333; border-radius: 14px; overflow: hidden; }
+  .seg { display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; color: #fff; transition: opacity .6s; }
+  .seg.v1 { width: 34%; background: var(--blue); }
+  .seg.hole { width: 32%; background: var(--red); opacity: 0; }
+  .seg.v2 { width: 34%; background: var(--green); opacity: 0; }
+  .gap .seg.hole, .go2 .seg.v2 { opacity: 1; }
+  .tl-axis { position: absolute; left: 140px; top: 462px; width: 1000px; text-align: right; font-size: 20px; color: var(--muted); }
+  .reqs { position: absolute; left: 140px; top: 390px; width: 1000px; display: flex; }
+  .reqs div { width: 34%; display: flex; justify-content: space-around; font-size: 46px; transition: opacity .6s; }
+  .reqs div:nth-child(2) { width: 32%; }
+  .reqs .rq-b, .reqs .rq-c { opacity: 0; }
+  .gap .rq-b, .go2 .rq-c { opacity: 1; }
+  .reqs span { position: relative; }
+  .reqs b { position: absolute; top: -26px; left: 50%; transform: translateX(-50%); font-size: 26px; }
+  .label .banner { opacity: 1; transform: translateX(-50%) scale(1); }
+  .banner { position: absolute; left: 640px; top: 175px; transform: translateX(-50%) scale(.6); opacity: 0; padding: 10px 28px; border-radius: 14px; font-size: 34px; font-weight: bold; color: #fff; background: var(--red); white-space: nowrap; transition: all .5s cubic-bezier(.3,1.6,.5,1); z-index: 5; }
 
-  /* problem cues */
-  .closed .sign.closed { opacity: 1; transform: translateX(-50%) rotate(-6deg); }
-  .closed .sign.open { opacity: 0; }
-  .closed .w-old { transform: translateX(400px); opacity: 0; }
-  .turned .cust .yes { display: none; }
-  .turned .cust .no { display: block; }
-  .turned .queue { transform: translateX(-30px); animation: shake .5s 2; }
-  @keyframes shake { 25% { margin-left: -10px; } 75% { margin-left: 10px; } }
-  .error .err-bubble, .error .banner { opacity: 1; transform: translateX(-50%) scale(1); }
-  .error .err-bubble { transform: scale(1) rotate(-3deg); }
-
-  /* solution cues */
-  .w-new { transform: translateX(520px); opacity: 0; }
-  .newcomer .w-new { transform: none; opacity: 1; }
-  .manager { position: absolute; left: 300px; top: 250px; font-size: 80px; text-align: center; }
-  .manager small { display: block; font-size: 18px; font-weight: bold; }
-  .ready { position: absolute; left: 760px; top: 130px; background: #e6f4ea; border: 3px solid var(--green); color: var(--green); border-radius: 14px; padding: 6px 14px; font-size: 24px; font-weight: bold; }
-  .check .ready { opacity: 1; transform: scale(1); }
-  .check .manager { animation: nod .6s 3; }
-  @keyframes nod { 50% { transform: rotate(-10deg); } }
-  .leave .w-old { transform: translate(-20px, -260px) scale(.5); opacity: 0; }
-  .bye { position: absolute; left: 470px; top: 40px; font-size: 26px; font-weight: bold; color: var(--muted); }
-  .leave .bye { opacity: 1; transform: scale(1); }
-  .happy .banner { opacity: 1; transform: translateX(-50%) scale(1); }
-
-  /* ---------- mapping ---------- */
-  [data-layout=map] h2 { text-align: center; font-size: 40px; margin: 26px 0 18px; }
-  .rows { width: 1040px; margin: 0 auto; display: grid; gap: 10px; }
-  .row { display: grid; grid-template-columns: 1fr 80px 1fr; align-items: center; opacity: 0; transform: translateX(-40px); transition: all .5s; }
-  .row .l, .row .r { background: #fff; border: 3px solid #ccc; border-radius: 14px; padding: 8px 18px; font-size: 25px; display: flex; align-items: center; gap: 12px; }
-  .row .r { border-color: var(--blue); font-weight: bold; }
-  .row .a { text-align: center; font-size: 34px; color: var(--muted); }
-  .row em { font-style: normal; font-size: 34px; }
-  .r1 .row:nth-child(1), .r2 .row:nth-child(2), .r3 .row:nth-child(3), .r4 .row:nth-child(4), .r5 .row:nth-child(5), .r6 .row:nth-child(6) { opacity: 1; transform: none; }
-  .hex { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; color: #fff; font: bold 22px Arial, sans-serif;
+  /* ---------- the 4 parts ---------- */
+  [data-layout=plan] h2 { text-align: center; font-size: 42px; margin: 28px 0 22px; }
+  .parts { width: 1060px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .part { display: flex; align-items: center; gap: 18px; background: #fff; border: 3px solid; border-radius: 18px; padding: 16px 22px;
+    opacity: 0; transform: translateY(30px); transition: all .5s; box-shadow: 3px 5px 12px rgba(0,0,0,.1); }
+  .part em { font-size: 58px; font-style: normal; }
+  .part b { display: block; font-size: 28px; }
+  .part span { font-size: 21px; color: var(--muted); }
+  .p1 .part:nth-child(1), .p2 .part:nth-child(2), .p3 .part:nth-child(3), .p4 .part:nth-child(4) { opacity: 1; transform: none; }
+  .hex { display: inline-flex; width: 58px; height: 58px; flex: none; align-items: center; justify-content: center; color: #fff; font: normal bold 34px Arial, sans-serif;
     background: #009639; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 
   /* ---------- diagram ---------- */
@@ -113,7 +91,7 @@
   #d-v2 { left: 820px; top: 366px; width: 230px; height: 146px; border-color: var(--green); background: #e6f4ea; opacity: 0; transform: translateX(60px); }
   #d-deploy { left: 560px; top: 428px; width: 200px; height: 104px; border-color: var(--orange); background: #fff4e0; opacity: 0; }
   #d-health { left: 1060px; top: 250px; width: 190px; height: 104px; border-color: #b06000; opacity: 0; }
-  .hexbig { width: 58px; height: 58px; margin: 8px auto 2px; display: flex; align-items: center; justify-content: center; color: #fff; font: bold 34px Arial, sans-serif;
+  .hexbig { width: 58px; height: 58px; margin: 8px auto 2px; display: flex; align-items: center; justify-content: center; color: #fff; font: normal bold 34px Arial, sans-serif;
     background: #009639; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
   .vtag { display: inline-block; margin-top: 4px; padding: 1px 12px; border-radius: 999px; color: #fff; font: bold 16px Arial, sans-serif; }
 
@@ -211,7 +189,7 @@
   <div class="layout" data-layout="title">
     <div class="whale">🐳</div>
     <h1>How do apps update with <u>zero downtime</u>?</h1>
-    <div class="t-sub fade">Explained with a juice shop, then with real Docker</div>
+    <div class="t-sub fade">Explained step by step, with real Docker</div>
     <div class="t-tag fade">
       <span class="chip" style="background:#1d63ed">Docker</span>
       <span class="chip" style="background:#009639">Nginx</span>
@@ -219,48 +197,34 @@
     </div>
   </div>
 
-  <!-- 2. Problem: close the shop -->
-  <div class="layout" data-layout="shopA">
-    <div class="banner" style="background:var(--red)">⏱️ DOWNTIME!</div>
-    <div class="queue"><div class="cust">🧑<b class="yes">✅</b><b class="no">❌</b></div><div class="cust">👧<b class="yes">✅</b><b class="no">❌</b></div><div class="cust">👴<b class="yes">✅</b><b class="no">❌</b></div></div>
-    <div class="err-bubble pop">502 Bad Gateway 😢</div>
-    <div class="shop">
-      <div class="awning"></div>
-      <div class="shop-name">🍹 Juice Shop</div>
-      <div class="sign open">OPEN</div>
-      <div class="sign closed">CLOSED</div>
-      <div class="counter"></div>
-      <div class="worker w-old" style="left:200px">👨‍🍳<small>Old worker</small></div>
+  <!-- 2. Problem: stop, then start -->
+  <div class="layout" data-layout="problem">
+    <div class="cmds">
+      <div class="cmd cmd1">$ docker stop my-app</div>
+      <div class="cmd cmd2">$ docker run my-app:v2</div>
+    </div>
+    <div class="banner">⏱️ DOWNTIME: users get errors</div>
+    <div class="timeline">
+      <div class="seg v1">v1 running</div>
+      <div class="seg hole">nothing running</div>
+      <div class="seg v2">v2 running</div>
+    </div>
+    <div class="tl-axis">time →</div>
+    <div class="reqs">
+      <div class="rq-a"><span>👩‍💻<b>✅</b></span><span>🧑‍💻<b>✅</b></span><span>👨‍💻<b>✅</b></span></div>
+      <div class="rq-b"><span>👩‍💻<b>❌</b></span><span>🧑‍💻<b>❌</b></span><span>👨‍💻<b>❌</b></span></div>
+      <div class="rq-c"><span>👩‍💻<b>✅</b></span><span>🧑‍💻<b>✅</b></span><span>👨‍💻<b>✅</b></span></div>
     </div>
   </div>
 
-  <!-- 3. Idea: new worker first -->
-  <div class="layout" data-layout="shopB">
-    <div class="banner" style="background:var(--green)">🎉 Zero downtime!</div>
-    <div class="queue" style="left:40px"><div class="cust">🧑<b>✅</b></div><div class="cust">👧<b>✅</b></div></div>
-    <div class="manager">🕵️<small>Manager</small></div>
-    <div class="ready pop">✅ Ready!</div>
-    <div class="bye pop">👋 Bye, old worker!</div>
-    <div class="shop">
-      <div class="awning"></div>
-      <div class="shop-name">🍹 Juice Shop</div>
-      <div class="sign open">OPEN</div>
-      <div class="counter"></div>
-      <div class="worker w-old" style="left:90px">👨‍🍳<small>Old (v1)</small></div>
-      <div class="worker w-new" style="left:320px">👩‍🍳<small>New (v2)</small></div>
-    </div>
-  </div>
-
-  <!-- 4. Mapping -->
-  <div class="layout" data-layout="map">
-    <h2>🍹 Juice shop &nbsp;→&nbsp; 🐳 Our project</h2>
-    <div class="rows">
-      <div class="row"><div class="l"><em>🧑</em>Customer</div><div class="a">→</div><div class="r"><em>👩‍💻</em>User (browser)</div></div>
-      <div class="row"><div class="l"><em>🕵️</em>Manager at the door</div><div class="a">→</div><div class="r"><span class="hex">N</span>Nginx</div></div>
-      <div class="row"><div class="l"><em>👨‍🍳</em>Old worker</div><div class="a">→</div><div class="r"><em>📦</em>app_v1 (version 1.0)</div></div>
-      <div class="row"><div class="l"><em>👩‍🍳</em>New worker</div><div class="a">→</div><div class="r"><em>📦</em>app_v2 (version 2.0)</div></div>
-      <div class="row"><div class="l"><em>✅</em>"Are you ready?" check</div><div class="a">→</div><div class="r"><em>🩺</em>Docker HEALTHCHECK</div></div>
-      <div class="row"><div class="l"><em>📋</em>Owner's plan</div><div class="a">→</div><div class="r"><em>⚙️</em>deploy.sh</div></div>
+  <!-- 3. The 4 parts -->
+  <div class="layout" data-layout="plan">
+    <h2>The fix uses 4 parts</h2>
+    <div class="parts">
+      <div class="part" style="border-color:#009639"><i class="hex">N</i><div><b>Nginx</b><span>The front door. Sends every user to a working app.</span></div></div>
+      <div class="part" style="border-color:var(--blue)"><em>📦</em><div><b>app_v1 + app_v2</b><span>Old and new version, running side by side.</span></div></div>
+      <div class="part" style="border-color:#b06000"><em>🩺</em><div><b>HEALTHCHECK</b><span>Proves the new version really works.</span></div></div>
+      <div class="part" style="border-color:var(--orange)"><em>⚙️</em><div><b>deploy.sh</b><span>Runs the update in a safe order.</span></div></div>
     </div>
   </div>
 

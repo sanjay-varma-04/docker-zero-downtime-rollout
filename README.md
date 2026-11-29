@@ -17,7 +17,7 @@ docker run my-app:v2
 
 Between those two commands **the app is down**. Every user who visits in that moment sees an error such as `502 Bad Gateway` or `Connection refused`.
 
-For a shop, a bank or any website, a few seconds of errors means unhappy users and lost money.
+For an online store, a bank or any website, a few seconds of errors means unhappy users and lost money.
 
 ---
 

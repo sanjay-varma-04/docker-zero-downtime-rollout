@@ -10,22 +10,16 @@ var SCENES = [
     cues: [[0.35, "sub"], [0.7, "tag"]]
   },
   {
-    id: "problem", layout: "shopA",
-    caption: "The simple way: close the shop, swap the worker, open again. But customers who come in between are turned away. On a website, this is called DOWNTIME.",
-    say: "Imagine a juice shop with one worker at the counter. The owner wants to replace him with a new worker. The simple way is to close the shop, swap the workers, and open again. But while the shop is closed, every customer who comes is turned away. On a website, this is called downtime. Users see errors, like bad gateway.",
-    cues: [[0.38, "closed"], [0.6, "turned"], [0.82, "error"]]
+    id: "problem", layout: "problem",
+    caption: "The usual way to update: stop the old app, then start the new one. In the gap, users get errors. This is called DOWNTIME.",
+    say: "Most people update an app in two steps. First, they stop the old version. Then, they start the new one. But in between, nothing is running. Every user who visits in that gap gets an error, like bad gateway. This is called downtime. Let's see how to update with zero downtime.",
+    cues: [[0.12, "stop"], [0.32, "gap"], [0.5, "go2"], [0.68, "label"]]
   },
   {
-    id: "idea", layout: "shopB",
-    caption: "The smart way: the old worker keeps serving. The new worker joins. The manager checks the new worker is ready. Only then does the old worker leave.",
-    say: "Here is a smarter way. Keep the old worker serving customers. Bring the new worker in, right next to him. A manager at the door checks that the new worker is really ready. Only then does the old worker go home. The customers never notice anything.",
-    cues: [[0.2, "newcomer"], [0.45, "check"], [0.68, "leave"], [0.85, "happy"]]
-  },
-  {
-    id: "map", layout: "map",
-    caption: "Same idea, real tech: User, Nginx, two Docker containers, a HEALTHCHECK, and a script called deploy.sh.",
-    say: "In our project, the same idea uses real technology. The customer is the user. The manager at the door is Engine X. The two workers are Docker containers: app version one, and app version two. The readiness check is Docker's health check. And the owner's plan is a small script, called deploy dot S H.",
-    cues: [[0.14, "r1"], [0.24, "r2"], [0.36, "r3"], [0.5, "r4"], [0.68, "r5"], [0.84, "r6"]]
+    id: "plan", layout: "plan",
+    caption: "The fix uses 4 parts: Nginx at the front door, two app containers, a Docker HEALTHCHECK, and a script called deploy.sh.",
+    say: "The fix uses four parts. Engine X stands at the front door, and sends every user to a working app. Two Docker containers hold the old version and the new version, side by side. Docker's health check proves that the new version really works. And a small script, called deploy dot S H, runs the update in a safe order. Let's see it, step by step.",
+    cues: [[0.08, "p1"], [0.32, "p2"], [0.55, "p3"], [0.75, "p4"]]
   },
   {
     id: "s1", layout: "diagram", step: 1,
